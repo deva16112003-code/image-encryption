@@ -1,0 +1,79 @@
+import os
+from pathlib import Path
+from cryptography.fernet import Fernet
+from PIL import Image
+
+# ─── Paths ────────────────────────────────
+IMAGES_DIR = Path("images")
+OUTPUT_DIR = Path("output")
+KEY_PATH = Path("secret.key")
+SAMPLE_IMAGE_PATH = IMAGES_DIR / "sample_image.png"
+ENCRYPTED_PATH = OUTPUT_DIR / "encrypted_image.enc"
+DECRYPTED_PATH = OUTPUT_DIR / "decrypted_image.png"
+
+# ─── Setup ────────────────────────────────
+def ensure_dirs():
+    IMAGES_DIR.mkdir(exist_ok=True)
+    OUTPUT_DIR.mkdir(exist_ok=True)
+
+def generate_sample_image():
+    if not SAMPLE_IMAGE_PATH.exists():
+        img = Image.new("RGB", (200, 200), color="steelblue")
+        img.save(SAMPLE_IMAGE_PATH)
+        print(f"Created sample image at {SAMPLE_IMAGE_PATH}")
+
+# ─── Key Management ───────────────────────
+def generate_key(key_path: Path = KEY_PATH):
+    key = Fernet.generate_key()
+    with open(key_path, "wb") as f:
+        f.write(key)
+    print(f"Key saved to {key_path}")
+
+def load_key(key_path: Path = KEY_PATH) -> bytes:
+    if not key_path.exists():
+        raise FileNotFoundError("Key file not found. Run generate_key() first.")
+    with open(key_path, "rb") as f:
+        return f.read()
+
+# ─── Encryption / Decryption ──────────────
+def encrypt_image(image_path: Path, encrypted_path: Path, key_path: Path = KEY_PATH):
+    key = load_key(key_path)
+    fernet = Fernet(key)
+
+    with open(image_path, "rb") as f:
+        data = f.read()
+
+    encrypted = fernet.encrypt(data)
+
+    with open(encrypted_path, "wb") as f:
+        f.write(encrypted)
+
+    print(f"Encrypted image saved to {encrypted_path}")
+
+def decrypt_image(encrypted_path: Path, decrypted_path: Path, key_path: Path = KEY_PATH):
+    key = load_key(key_path)
+    fernet = Fernet(key)
+
+    with open(encrypted_path, "rb") as f:
+        encrypted = f.read()
+
+    decrypted = fernet.decrypt(encrypted)
+
+    with open(decrypted_path, "wb") as f:
+        f.write(decrypted)
+
+    print(f"Decrypted image saved to {decrypted_path}")
+
+# ─── Main ─────────────────────────────────
+def main():
+    ensure_dirs()
+    generate_sample_image()
+
+    if not KEY_PATH.exists():
+        generate_key(KEY_PATH)
+
+    encrypt_image(SAMPLE_IMAGE_PATH, ENCRYPTED_PATH, KEY_PATH)
+    decrypt_image(ENCRYPTED_PATH, DECRYPTED_PATH, KEY_PATH)
+
+if __name__ == "__main__":
+    main()
